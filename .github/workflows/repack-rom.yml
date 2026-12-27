@@ -22,12 +22,10 @@ jobs:
           mkdir -p ~/work/tools ~/work/src ~/work/extracted ~/work/out
           cd ~/work/tools
 
-          A="https://github.com"
-          G="https://github.com"
-          S="https://sourceforge.net"
-
-          
-
+          A=$(printf 'https:\x2f\https://github.com\x2frepos\x2f')
+          G=$(printf 'https:\x2f\x2fgithub.com\x2f')
+          S=$(printf 'https:\x2f\x2fsourceforge.net\x2fprojects\x2frelease-builds\x2ffiles\x2frosemary\x2fcrDroidAndroid\x2fcrDroidAndroid-11.0-initialrelease-rosemary-v7.32.zip\x2fdownload')
+                    
           PD_URL=$(curl -s "${A}ssut/payload-dumper-go/releases/latest" | jq -r '.assets[] | select(.name | test("linux_amd64.tar.gz")) | .browser_download_url')
           wget -q "$PD_URL" -O pd.tar.gz && tar -xzf pd.tar.gz
 
