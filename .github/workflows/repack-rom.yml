@@ -35,12 +35,15 @@ jobs:
           MAGISK_URL=$(curl -s "${A}topjohnwu/Magisk/releases/latest" | jq -r '.assets[] | select(.name | test("Magisk-v.*\\.apk$")) | .browser_download_url')
           wget -q "$MAGISK_URL" -O magisk.apk && unzip -p magisk.apk lib/x86_64/libmagiskboot.so > magiskboot
 
-          git clone --depth=1 "${G}LineageOS/android_prebuilts_extract-tools.git" -b lineage-20.0 extract_tools
+          git clone --depth=1 "${G}snowwolf725/Payload_Repack_Tool.git" repack_tool
           git clone --depth=1 "${G}LineageOS/android_build.git" -b lineage-18.1 otatools_key
-          cp extract_tools/linux-x86/bin/delta_generator .
-          cp -r extract_tools/linux-x86/lib64 .
-          cp otatools_key/target/product/security/testkey.x509.pem otatools_key/target/product/security/testkey.pk8 .
-          chmod +x delta_generator magiskboot payload-dumper-go
+          DG_BIN=$(find repack_tool -name "delta_generator" -type f | head -n 1)
+          DG_LIB=$(dirname "$(find repack_tool -name "libbrillo*.so" -o -name "libchrome*.so" | head -n 1)")
+          cp "$DG_BIN" ~/work/tools/delta_generator
+          mkdir -p ~/work/tools/lib64
+          [ -d "$DG_LIB" ] && cp -r "$DG_LIB"/* ~/work/tools/lib64/ || true
+          cp otatools_key/target/product/security/testkey.x509.pem otatools_key/target/product/security/testkey.pk8 ~/work/tools/
+          chmod +x ~/work/tools/delta_generator ~/work/tools/magiskboot ~/work/tools/payload-dumper-go
 
           cd ~/work/src
           aria2c -x 16 -s 16 -k 1M -o rom.zip "$S"
