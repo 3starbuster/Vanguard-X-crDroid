@@ -1,6 +1,8 @@
 name: Build Vanguard X crDroid 7.40 (BuSter)
 
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -19,17 +21,25 @@ jobs:
           sudo apt-get install -y aria2 unzip zip p7zip-full e2fsprogs python3 openssl openjdk-11-jre-headless wget curl jq
           mkdir -p ~/work/tools ~/work/src ~/work/extracted ~/work/out
           cd ~/work/tools
-          PD_URL=$(curl -s https://github.com | jq -r '.assets[] | select(.name | test("linux_amd64.tar.gz")) | .browser_download_url')
+
+          GH_API="https://github.com"
+          GH_WEB="https://github.com"
+          SF_URL="https://sourceforge.net"
+
+          PD_URL=$(curl -s "$GH_API/ssut/payload-dumper-go/releases/latest" | jq -r '.assets[] | select(.name | test("linux_amd64.tar.gz")) | .browser_download_url')
           wget -q "$PD_URL" -O pd.tar.gz && tar -xzf pd.tar.gz
-          MAGISK_URL=$(curl -s https://github.com | jq -r '.assets[] | select(.name | test("Magisk-v.*\\.apk$")) | .browser_download_url')
+
+          MAGISK_URL=$(curl -s "$GH_API/topjohnwu/Magisk/releases/latest" | jq -r '.assets[] | select(.name | test("Magisk-v.*\\.apk$")) | .browser_download_url')
           wget -q "$MAGISK_URL" -O magisk.apk && unzip -p magisk.apk lib/x86_64/libmagiskboot.so > magiskboot
-          git clone --depth=1 https://github.com -b lineage-18.1 otatools_bin
-          git clone --depth=1 https://github.com -b lineage-18.1 otatools_key
+
+          git clone --depth=1 "$GH_WEB/LineageOS/android_prebuilts_tools-lineage.git" -b lineage-18.1 otatools_bin
+          git clone --depth=1 "$GH_WEB/LineageOS/android_build.git" -b lineage-18.1 otatools_key
           cp otatools_bin/linux-x86/bin/delta_generator otatools_bin/common/framework/signapk.jar otatools_key/target/product/security/testkey.* .
           cp -r otatools_bin/linux-x86/lib64 .
           chmod +x delta_generator magiskboot payload-dumper-go
+
           cd ~/work/src
-          aria2c -x 16 -s 16 -k 1M -o rom.zip "https://sourceforge.net"
+          aria2c -x 16 -s 16 -k 1M -o rom.zip "$SF_URL"
           unzip -q rom.zip -d ~/work/orig_zip
           ~/work/tools/payload-dumper-go -o ~/work/extracted ~/work/orig_zip/payload.bin
           gh release download Vanguard-X-Gaming -R "3starbuster/android_rosemary_meowX" -p "Image.gz-dtb" -O ~/work/src/Image.gz-dtb
