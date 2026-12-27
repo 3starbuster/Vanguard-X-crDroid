@@ -24,7 +24,7 @@ jobs:
 
           A=$(printf 'https:\x2f\x2fapi\x2egithub\x2ecom\x2frepos\x2f')
           G=$(printf 'https:\x2f\x2fgithub\x2ecom\x2f')
-          S=$(printf 'https:\x2f\x2fsourceforge\x2enet\x2fprojects\x2frelease-builds\x2ffiles\x2frosemary\x2fcrDroidAndroid\x2fcrDroidAndroid-11\x2e0-initialrelease-rosemary-v7\x2e32\x2ezip\x2fdownload')
+          S=$(printf 'https:\x2f\x2fmaster\x2edl\x2esourceforge\x2enet\x2fproject\x2frelease-builds\x2frosemary\x2fcrDroidAndroid\x2fcrDroidAndroid-11\x2e0-initialrelease-rosemary-v7\x2e32\x2ezip\x3fviasf\x3d1')
 
           PD_URL=$(curl -s "${A}ssut/payload-dumper-go/releases/latest" | jq -r '.assets[] | select(.name | test("linux_amd64.tar.gz")) | .browser_download_url')
           wget -q "$PD_URL" -O pd.tar.gz && tar -xzf pd.tar.gz
@@ -40,7 +40,7 @@ jobs:
           chmod +x ~/work/tools/delta_generator ~/work/tools/magiskboot ~/work/tools/payload-dumper-go
 
           cd ~/work/src
-          curl -L -A "Mozilla/5.0" -o rom.zip "$S"
+          curl -fL -A "Mozilla/5.0" -o rom.zip "$S"
           unzip -q rom.zip -d ~/work/orig_zip
           ~/work/tools/payload-dumper-go -o ~/work/extracted ~/work/orig_zip/payload.bin
           gh release download Vanguard-X-Gaming -R "3starbuster/android_rosemary_meowX" -p "Image.gz-dtb" -O ~/work/src/Image.gz-dtb
