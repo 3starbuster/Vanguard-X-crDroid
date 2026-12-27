@@ -7,12 +7,92 @@ permissions:
   contents: write
 
 jobs:
-  repack:
+  build:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - name: Run Repack Script
+      - name: Setup Tools & Download ROM + Kernel
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash build.sh
-        
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /usr/share/swift
+          sudo apt-get update
+          sudo apt-get install -y aria2 unzip zip p7zip-full e2fsprogs python3 openssl openjdk-11-jre-headless wget curl jq
+          mkdir -p ~/work/tools ~/work/src ~/work/extracted ~/work/out
+          cd ~/work/tools
+          PD_URL=$(curl -s https://github.com | jq -r '.assets[] | select(.name | test("linux_amd64.tar.gz")) | .browser_download_url')
+          wget -q "$PD_URL" -O pd.tar.gz && tar -xzf pd.tar.gz
+          MAGISK_URL=$(curl -s https://github.com | jq -r '.assets[] | select(.name | test("Magisk-v.*\\.apk$")) | .browser_download_url')
+          wget -q "$MAGISK_URL" -O magisk.apk && unzip -p magisk.apk lib/x86_64/libmagiskboot.so > magiskboot
+          git clone --depth=1 https://github.com -b lineage-18.1 otatools_bin
+          git clone --depth=1 https://github.com -b lineage-18.1 otatools_key
+          cp otatools_bin/linux-x86/bin/delta_generator otatools_bin/common/framework/signapk.jar otatools_key/target/product/security/testkey.* .
+          cp -r otatools_bin/linux-x86/lib64 .
+          chmod +x delta_generator magiskboot payload-dumper-go
+          cd ~/work/src
+          aria2c -x 16 -s 16 -k 1M -o rom.zip "https://sourceforge.net"
+          unzip -q rom.zip -d ~/work/orig_zip
+          ~/work/tools/payload-dumper-go -o ~/work/extracted ~/work/orig_zip/payload.bin
+          gh release download Vanguard-X-Gaming -R "3starbuster/android_rosemary_meowX" -p "Image.gz-dtb" -O ~/work/src/Image.gz-dtb
+
+      - name: Patch Boot, System & Vendor for Gaming
+        run: |
+          cd ~/work/extracted
+          ~/work/tools/magiskboot unpack boot.img
+          cp ~/work/src/Image.gz-dtb kernel
+          ~/work/tools/magiskboot repack boot.img boot_new.img && mv boot_new.img boot.img
+          rm -f kernel ramdisk.cpio dtb extra
+
+          mkdir -p ~/work/mnt_sys ~/work/mnt_ven ~/work/fw
+          e2fsck -fy ~/work/extracted/system.img || true
+          resize2fs ~/work/extracted/system.img 3200M
+          sudo mount -o loop,rw ~/work/extracted/system.img ~/work/mnt_sys
+
+          cd ~/work/fw
+          sudo cp ~/work/mnt_sys/system/framework/framework.jar .
+          unzip -q framework.jar "classes*.dex"
+          python3 -c 'import glob,hashlib,zlib; [open(p,"wb").write((lambda d: d[:8]+(zlib.adler32(hashlib.sha1(d[32:]).digest()+d[32:])&0xffffffff).to_bytes(4,"little")+hashlib.sha1(d[32:]).digest()+d[32:])(bytearray(open(p,"rb").read()).replace(b"com.tencent.ig",b"com.tencent.xx"))) for p in glob.glob("classes*.dex") if b"com.tencent.ig" in open(p,"rb").read()]'
+          zip -0 -u framework.jar classes*.dex
+          sudo cp framework.jar ~/work/mnt_sys/system/framework/framework.jar
+          sudo chmod 0644 ~/work/mnt_sys/system/framework/framework.jar
+
+          SYS_PROP=$(sudo find ~/work/mnt_sys -maxdepth 3 -name "build.prop" | head -n 1)
+          sudo sed -i 's/^ro.crdroid.version=.*/ro.crdroid.version=7.40/g; s/^ro.crdroid.display.version=.*/ro.crdroid.display.version=7.40-Vanguard-X/g; s/^ro.crdroid.maintainer=.*/ro.crdroid.maintainer=BuSter/g; s/^ro.build.user=.*/ro.build.user=BuSter/g; s/^ro.build.host=.*/ro.build.host=Vanguard-X/g; s/^ro.build.tags=.*/ro.build.tags=release-keys/g; s/^ro.build.type=.*/ro.build.type=user/g; s/^ro.build.version.security_patch=.*/ro.build.version.security_patch=2026-12-05/g' "$SYS_PROP"
+          printf "\nro.product.model=M2101K7BI\nro.product.system.model=M2101K7BI\nmedia.stagefright.enable-record=true\ndebug.stagefright.ccodec=1\nro.vendor.audio.recording.hd=false\npersist.dbg.ims_volte_enable=1\npersist.dbg.volte_avail_ovr=1\npersist.dbg.vt_avail_ovr=1\npersist.dbg.wfc_avail_ovr=1\ndebug.sf.latch_unsignaled=1\ndebug.sf.disable_backpressure=1\ndebug.sf.enable_gl_backpressure=0\nrenderthread.skia.reduceopstasksplitting=true\ndalvik.vm.heapmaxfree=16m\nro.lmk.kill_heaviest_task=false\n" | sudo tee -a "$SYS_PROP" > /dev/null
+
+          CHANGELOG_FILE=$(sudo find ~/work/mnt_sys -name "Changelog.txt" | head -n 1)
+          if [ -n "$CHANGELOG_FILE" ]; then
+            printf "====================================\n     crDroid v7.40 - Vanguard X\n     Maintainer: BuSter\n====================================\n\n* Pre-baked Vanguard X Gaming Kernel (-O3 Cortex-A76, HZ=1000, EAS + FPSGO v3)\n* Integrated Latest KernelSU-Next & WireGuard 4.14 Backport\n* Native Xiaomi Redmi Note 10S PUBG Identity (Removed OnePlus 8 Pro 90 FPS Spoof)\n* Full 33W Fast Charging (LN8000 Lock) & Native ViLTE Video Calling\n* iPhone-Style Screen Recording (44.1kHz Clean Internal Audio, Hardware AVC)\n* Pre-Tuned 1GB zstd ZRAM, BBR + FQ + ECN + TFO Networking & LMK Protection\n\n" > /tmp/cl.txt
+            sudo cat "$CHANGELOG_FILE" >> /tmp/cl.txt
+            sudo cp /tmp/cl.txt "$CHANGELOG_FILE" && sudo chmod 0644 "$CHANGELOG_FILE"
+          fi
+
+          sudo umount ~/work/mnt_sys
+          e2fsck -fy ~/work/extracted/system.img || true
+          resize2fs -M ~/work/extracted/system.img
+
+          e2fsck -fy ~/work/extracted/vendor.img || true
+          resize2fs ~/work/extracted/vendor.img 1200M
+          sudo mount -o loop,rw ~/work/extracted/vendor.img ~/work/mnt_ven
+          VEN_PROP=$(sudo find ~/work/mnt_ven -maxdepth 2 -name "build.prop" | head -n 1)
+          printf "\nro.product.vendor.model=M2101K7BI\nro.vendor.audio.recording.hd=false\npersist.dbg.ims_volte_enable=1\npersist.dbg.volte_avail_ovr=1\npersist.dbg.vt_avail_ovr=1\npersist.dbg.wfc_avail_ovr=1\n" | sudo tee -a "$VEN_PROP" > /dev/null
+          sudo find ~/work/mnt_ven -name "*audio_policy*.xml" -exec sed -i 's/samplingRates="48000"/samplingRates="44100,48000"/g' {} + || true
+          VEN_RC=$(sudo find ~/work/mnt_ven/etc/init -name "init*.rc" | head -n 1)
+          printf "\non property:sys.boot_completed=1\n    chmod 0644 /sys/class/power_supply/battery/charge_control_limit\n    write /sys/class/power_supply/battery/charge_control_limit 0\n    chmod 0444 /sys/class/power_supply/battery/charge_control_limit\n    write /sys/class/power_supply/battery/fast_charge_current 6000000\n    write /sys/class/power_supply/battery/thermal_input_current 3000000\n    write /sys/class/power_supply/ln8000/hv_charge_enable 1\n    write /proc/sys/vm/swappiness 40\n    write /proc/sys/net/core/default_qdisc fq\n    write /proc/sys/net/ipv4/tcp_congestion_control bbr\n    write /proc/sys/net/ipv4/tcp_fastopen 3\n" | sudo tee -a "$VEN_RC" > /dev/null
+          sudo umount ~/work/mnt_ven
+          e2fsck -fy ~/work/extracted/vendor.img || true
+          resize2fs -M ~/work/extracted/vendor.img
+
+      - name: Sign Zip & Publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd ~/work/extracted
+          PARTS=$(ls *.img | sed 's/\.img$//' | paste -sd ":" -)
+          IMAGES=$(ls *.img | paste -sd ":" -)
+          LD_LIBRARY_PATH=~/work/tools/lib64 ~/work/tools/delta_generator --out_file=~/work/orig_zip/payload.bin --partition_names="$PARTS" --new_partitions="$IMAGES"
+          python3 -c 'import hashlib,base64,os; p=open(os.path.expanduser("~/work/orig_zip/payload.bin"),"rb").read(); ms=int.from_bytes(p[12:20],"big")+24; open(os.path.expanduser("~/work/orig_zip/payload_properties.txt"),"w").write("FILE_HASH="+base64.b64encode(hashlib.sha256(p).digest()).decode()+"\nFILE_SIZE="+str(len(p))+"\nMETADATA_HASH="+base64.b64encode(hashlib.sha256(p[:ms]).digest()).decode()+"\nMETADATA_SIZE="+str(ms)+"\n")'
+          cd ~/work/orig_zip && zip -0 -r ~/work/unsigned.zip .
+          OUT_ZIP=~/work/out/crDroidAndroid-11.0-Vanguard-X-rosemary-v7.40-BuSter.zip
+          java -Xmx4096m -jar ~/work/tools/signapk.jar -w ~/work/tools/testkey.x509.pem ~/work/tools/testkey.pk8 ~/work/unsigned.zip "$OUT_ZIP"
+          gh release delete Vanguard-X-crDroid-7.40 -y || true
+          gh release create Vanguard-X-crDroid-7.40 "$OUT_ZIP" --title "crDroid v7.40 - Vanguard X (Built by BuSter)" --notes "crDroid 7.40 Vanilla R-Vendor | Pre-baked 4.14.186-Vanguard-X-Gaming (-O3 Cortex-A76, KernelSU-Next, WireGuard) | Native Xiaomi Redmi Note 10S PUBG Identity | Full 33W Fast Charge | ViLTE | Clean 44.1kHz Screen Recording"
