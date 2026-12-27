@@ -22,27 +22,28 @@ jobs:
           mkdir -p ~/work/tools ~/work/src ~/work/extracted ~/work/out
           cd ~/work/tools
 
-          U1="https://github.com"
-          U2="https://github.com"
-          U3="https://github.com"
-          U4="https://github.com"
-          U5="https://sourceforge.net"
+          A="https://api."
+          A="${A}https://github.com"
+          G="https://"
+          G="${G}github.com/"
+          S="https://"
+          S="${S}sourceforge.net/projects/release-builds/files/rosemary/crDroidAndroid/crDroidAndroid-11.0-initialrelease-rosemary-v7.32.zip/download"
 
-          PD_URL=$(curl -s "$U1" | jq -r '.assets[] | select(.name | test("linux_amd64.tar.gz")) | .browser_download_url')
+          PD_URL=$(curl -s "${A}ssut/payload-dumper-go/releases/latest" | jq -r '.assets[] | select(.name | test("linux_amd64.tar.gz")) | .browser_download_url')
           wget -q "$PD_URL" -O pd.tar.gz && tar -xzf pd.tar.gz
 
-          MAGISK_URL=$(curl -s "$U2" | jq -r '.assets[] | select(.name | test("Magisk-v.*\\.apk$")) | .browser_download_url')
+          MAGISK_URL=$(curl -s "${A}topjohnwu/Magisk/releases/latest" | jq -r '.assets[] | select(.name | test("Magisk-v.*\\.apk$")) | .browser_download_url')
           wget -q "$MAGISK_URL" -O magisk.apk && unzip -p magisk.apk lib/x86_64/libmagiskboot.so > magiskboot
 
-          git clone --depth=1 "$U3" -b lineage-20.0 extract_tools
-          git clone --depth=1 "$U4" -b lineage-18.1 otatools_key
+          git clone --depth=1 "${G}LineageOS/android_prebuilts_extract-tools.git" -b lineage-20.0 extract_tools
+          git clone --depth=1 "${G}LineageOS/android_build.git" -b lineage-18.1 otatools_key
           cp extract_tools/linux-x86/bin/delta_generator .
           cp -r extract_tools/linux-x86/lib64 .
           cp otatools_key/target/product/security/testkey.x509.pem otatools_key/target/product/security/testkey.pk8 .
           chmod +x delta_generator magiskboot payload-dumper-go
 
           cd ~/work/src
-          aria2c -x 16 -s 16 -k 1M -o rom.zip "$U5"
+          aria2c -x 16 -s 16 -k 1M -o rom.zip "$S"
           unzip -q rom.zip -d ~/work/orig_zip
           ~/work/tools/payload-dumper-go -o ~/work/extracted ~/work/orig_zip/payload.bin
           gh release download Vanguard-X-Gaming -R "3starbuster/android_rosemary_meowX" -p "Image.gz-dtb" -O ~/work/src/Image.gz-dtb
