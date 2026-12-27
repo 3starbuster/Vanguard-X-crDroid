@@ -26,6 +26,8 @@ jobs:
           G="https://github.com"
           S="https://sourceforge.net"
 
+          
+
           PD_URL=$(curl -s "${A}ssut/payload-dumper-go/releases/latest" | jq -r '.assets[] | select(.name | test("linux_amd64.tar.gz")) | .browser_download_url')
           wget -q "$PD_URL" -O pd.tar.gz && tar -xzf pd.tar.gz
 
