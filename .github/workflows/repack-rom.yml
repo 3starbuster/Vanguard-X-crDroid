@@ -18,7 +18,7 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /usr/share/swift
           sudo apt-get update
-          sudo apt-get install -y aria2 unzip zip p7zip-full e2fsprogs python3 openssl openjdk-11-jre-headless wget curl jq
+          sudo apt-get install -y aria2 unzip zip p7zip-full e2fsprogs python3 openssl openjdk-11-jre-headless wget curl jq git-lfs
           mkdir -p ~/work/tools ~/work/src ~/work/extracted ~/work/out
           cd ~/work/tools
 
@@ -32,7 +32,8 @@ jobs:
           MAGISK_URL=$(curl -s "$GH_API/topjohnwu/Magisk/releases/latest" | jq -r '.assets[] | select(.name | test("Magisk-v.*\\.apk$")) | .browser_download_url')
           wget -q "$MAGISK_URL" -O magisk.apk && unzip -p magisk.apk lib/x86_64/libmagiskboot.so > magiskboot
 
-          git clone --depth=1 "$GH_WEB/LineageOS/android_prebuilts_tools-lineage.git" -b lineage-18.1 otatools_bin
+          GIT_LFS_SKIP_SMUDGE=1 git clone --depth=1 "$GH_WEB/LineageOS/android_prebuilts_tools-lineage.git" -b lineage-18.1 otatools_bin
+          (cd otatools_bin && git lfs pull --include="linux-x86/bin/delta_generator,linux-x86/lib64/*,common/framework/signapk.jar")
           git clone --depth=1 "$GH_WEB/LineageOS/android_build.git" -b lineage-18.1 otatools_key
           cp otatools_bin/linux-x86/bin/delta_generator otatools_bin/common/framework/signapk.jar otatools_key/target/product/security/testkey.* .
           cp -r otatools_bin/linux-x86/lib64 .
@@ -71,9 +72,18 @@ jobs:
 
           CHANGELOG_FILE=$(sudo find ~/work/mnt_sys -name "Changelog.txt" | head -n 1)
           if [ -n "$CHANGELOG_FILE" ]; then
-            printf "====================================\n     crDroid v7.40 - Vanguard X\n     Maintainer: BuSter\n====================================\n\n* Pre-baked Vanguard X Gaming Kernel (-O3 Cortex-A76, HZ=1000, EAS + FPSGO v3)\n* Integrated Latest KernelSU-Next & WireGuard 4.14 Backport\n* Native Xiaomi Redmi Note 10S PUBG Identity (Removed OnePlus 8 Pro 90 FPS Spoof)\n* Full 33W Fast Charging (LN8000 Lock) & Native ViLTE Video Calling\n* iPhone-Style Screen Recording (44.1kHz Clean Internal Audio, Hardware AVC)\n* Pre-Tuned 1GB zstd ZRAM, BBR + FQ + ECN + TFO Networking & LMK Protection\n\n" > /tmp/cl.txt
+            printf "====================================\n     crDroid v7.40 - Vanguard X\n     Maintainer: BuSter\n====================================\n\n* Pre-baked Vanguard X Gaming Kernel (-O3 Cortex-A76, HZ=1000, EAS + FPSGO v3)\n* Integrated Latest KernelSU-Next & WireGuard 4.14 Backport\n* Native Xiaomi Redmi Note 10S PUBG Identity (Removed OnePlus 8 Pro 90 FPS Spoof)\n* Smooth 60 FPS Boot Animation (Unlocked from 30 FPS)\n* Full 33W Fast Charging (LN8000 Lock) & Native ViLTE Video Calling\n* iPhone-Style Screen Recording (44.1kHz Clean Internal Audio, Hardware AVC)\n* Pre-Tuned 1GB zstd ZRAM, BBR + FQ + ECN + TFO Networking & LMK Protection\n\n" > /tmp/cl.txt
             sudo cat "$CHANGELOG_FILE" >> /tmp/cl.txt
             sudo cp /tmp/cl.txt "$CHANGELOG_FILE" && sudo chmod 0644 "$CHANGELOG_FILE"
+          fi
+
+          BOOTANIM=$(sudo find ~/work/mnt_sys -name "bootanimation.zip" | head -n 1)
+          if [ -n "$BOOTANIM" ]; then
+            mkdir -p /tmp/ba && cd /tmp/ba
+            sudo unzip -q "$BOOTANIM"
+            sed -i '1s/ 30$/ 60/' desc.txt
+            zip -0 -r /tmp/bootanimation.zip .
+            sudo cp /tmp/bootanimation.zip "$BOOTANIM" && sudo chmod 0644 "$BOOTANIM"
           fi
 
           sudo umount ~/work/mnt_sys
@@ -105,4 +115,4 @@ jobs:
           OUT_ZIP=~/work/out/crDroidAndroid-11.0-Vanguard-X-rosemary-v7.40-BuSter.zip
           java -Xmx4096m -jar ~/work/tools/signapk.jar -w ~/work/tools/testkey.x509.pem ~/work/tools/testkey.pk8 ~/work/unsigned.zip "$OUT_ZIP"
           gh release delete Vanguard-X-crDroid-7.40 -y || true
-          gh release create Vanguard-X-crDroid-7.40 "$OUT_ZIP" --title "crDroid v7.40 - Vanguard X (Built by BuSter)" --notes "crDroid 7.40 Vanilla R-Vendor | Pre-baked 4.14.186-Vanguard-X-Gaming (-O3 Cortex-A76, KernelSU-Next, WireGuard) | Native Xiaomi Redmi Note 10S PUBG Identity | Full 33W Fast Charge | ViLTE | Clean 44.1kHz Screen Recording"
+          gh release create Vanguard-X-crDroid-7.40 "$OUT_ZIP" --title "crDroid v7.40 - Vanguard X (Built by BuSter)" --notes "crDroid 7.40 Vanilla R-Vendor | Pre-baked 4.14.186-Vanguard-X-Gaming (-O3 Cortex-A76, KernelSU-Next, WireGuard) | Native Xiaomi Redmi Note 10S PUBG Identity | 60 FPS Boot Animation | Full 33W Fast Charge | ViLTE | Clean 44.1kHz Screen Recording"
