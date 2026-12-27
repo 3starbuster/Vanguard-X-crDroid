@@ -18,7 +18,7 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /usr/share/swift
           sudo apt-get update
-          sudo apt-get install -y aria2 unzip zip p7zip-full e2fsprogs python3 openssl openjdk-11-jre-headless wget curl jq apksigner
+          sudo apt-get install -y unzip zip p7zip-full e2fsprogs python3 openssl openjdk-11-jre-headless wget curl jq apksigner
           mkdir -p ~/work/tools ~/work/src ~/work/extracted ~/work/out
           cd ~/work/tools
 
@@ -40,7 +40,7 @@ jobs:
           chmod +x ~/work/tools/delta_generator ~/work/tools/magiskboot ~/work/tools/payload-dumper-go
 
           cd ~/work/src
-          aria2c -x 16 -s 16 -k 1M -o rom.zip "$S"
+          curl -L -A "Mozilla/5.0" -o rom.zip "$S"
           unzip -q rom.zip -d ~/work/orig_zip
           ~/work/tools/payload-dumper-go -o ~/work/extracted ~/work/orig_zip/payload.bin
           gh release download Vanguard-X-Gaming -R "3starbuster/android_rosemary_meowX" -p "Image.gz-dtb" -O ~/work/src/Image.gz-dtb
